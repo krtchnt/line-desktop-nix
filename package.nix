@@ -1,0 +1,100 @@
+{
+  lib,
+  stdenvNoCC,
+  coreutils,
+  copyDesktopItems,
+  fetchzip,
+  icoutils,
+  makeDesktopItem,
+  util-linux,
+  wineWow64Packages,
+  writeShellApplication,
+  # Wine's own, for a screen at 100%; 120 is 125%, 144 is 150%
+  dpi ? 96,
+}:
+let
+  # LINE is 64-bit and its launcher 32-bit; the plain `wine` runs only the latter.
+  wine = wineWow64Packages.stable;
+
+  # The newest 9.x found. LINE 26 (26.7 tried) checks the signatures of the
+  # Windows libraries it loads and refuses Wine's, which have none. LINE 9.1.2,
+  # the last 32-bit one, starts but gets no login from LINE's servers. Both
+  # tried on 2026-12-24.
+  version = "9.14.0.3764";
+
+  client = fetchzip {
+    name = "line-desktop-client-${version}";
+    url = "https://desktop.line-scdn.net/win/bin/real/${version}/LINE.zip";
+    hash = "sha256-5X57lS9Pj0JAlMGXij/F6yR/oz7J93Yz8LCaVNlNdCk=";
+    stripRoot = false;
+  };
+
+  launcher = writeShellApplication {
+    name = "line-desktop";
+    runtimeInputs = [
+      coreutils
+      util-linux
+      wine
+    ];
+    text = ''
+      client=${client}
+      version=${version}
+      dpi=${toString dpi}
+    ''
+    + builtins.readFile ./line-desktop.sh;
+  };
+in
+stdenvNoCC.mkDerivation {
+  pname = "line-desktop";
+  inherit version;
+
+  dontUnpack = true;
+
+  nativeBuildInputs = [
+    copyDesktopItems
+    icoutils
+  ];
+
+  desktopItems = [
+    (makeDesktopItem {
+      name = "line-desktop";
+      desktopName = "LINE";
+      genericName = "Instant Messenger";
+      exec = "line-desktop";
+      icon = "line-desktop";
+      categories = [
+        "Network"
+        "InstantMessaging"
+      ];
+      startupWMClass = "line.exe";
+    })
+  ];
+
+  installPhase = ''
+    runHook preInstall
+
+    install -D --target-directory=$out/bin ${lib.getExe launcher}
+
+    wrestool --extract --type=14 --output=line.ico ${client}/LineLauncher.exe
+    icotool --extract line.ico
+    for icon in line_*.png; do
+      size=''${icon##*_}
+      size=''${size%%x*}
+      install -D --mode=644 "$icon" \
+        "$out/share/icons/hicolor/''${size}x$size/apps/line-desktop.png"
+    done
+
+    runHook postInstall
+  '';
+
+  passthru = { inherit client wine; };
+
+  meta = {
+    description = "LINE's desktop messenger for Windows, run under Wine";
+    homepage = "https://line.me";
+    license = lib.licenses.unfree;
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    mainProgram = "line-desktop";
+    platforms = [ "x86_64-linux" ];
+  };
+}

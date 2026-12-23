@@ -1,0 +1,11 @@
+# What this repository adds to the formatting devshell provides (mdformat,
+# nixfmt, shfmt for .envrc, taplo).
+{
+  programs = {
+    # The README's table, which mdformat would flatten without it
+    mdformat.plugins = ps: [ ps.mdformat-gfm ];
+    shellcheck.enable = true;
+    shfmt.enable = true;
+  };
+  settings.formatter.shellcheck.excludes = [ ".envrc" ];
+}

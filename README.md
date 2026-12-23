@@ -1,0 +1,64 @@
+# line-desktop-nix
+
+[![AI:W WRITE](https://img.shields.io/badge/AI-WRITE-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com)
+
+LINE's desktop messenger for Windows, packaged with Nix to run on Linux under
+Wine. LINE has no Linux version. This is not made or supported by LINE.
+
+## Install
+
+```nix
+{
+  inputs.line-desktop-nix.url = "github:krtchnt/line-desktop-nix";
+
+  # in your Home Manager configuration
+  imports = [ inputs.line-desktop-nix.homeModules.default ];
+  programs.line-desktop = {
+    enable = true;
+    dpi = 120; # 96 times the screen's scale, here 125%
+    autostart = true; # at login; off unless set
+  };
+}
+```
+
+Then start LINE from the menu, or with `line-desktop`. The first start takes
+some seconds more, to set up Wine.
+
+To only try it: `nix run github:krtchnt/line-desktop-nix`.
+
+Leave `nixpkgs` as this flake locks it: that is the Wine it was tested with.
+
+## Which LINE
+
+LINE is fixed at 9.14.0, downloaded from LINE's own server when Nix builds it.
+As tried on 2026-12-24:
+
+| LINE   | Under Wine 11.0                                                      |
+| ------ | -------------------------------------------------------------------- |
+| 9.1.2  | Starts, but gets no login: "Unable to log in at this time"           |
+| 9.14.0 | Works up to the login window and its QR code                         |
+| 26.7.0 | Refuses to start: Wine's libraries lack the signatures it checks for |
+
+LINE's updater would replace 9.14.0 with 26.x within minutes, so it is kept from
+running. The day LINE's servers turn 9.14.0 away as well, this stops working,
+and there is no newer version to move to unless LINE or Wine changes.
+
+## What it keeps
+
+The login, chats and Wine's files are in `~/.local/share/line-desktop`, or in
+`$LINE_DESKTOP_PREFIX`. Updating this package leaves them alone. Deleting that
+folder starts over, with a new login.
+
+LINE itself is in the Nix store, and only linked from there.
+
+When LINE does not start, `WINEDEBUG= line-desktop` shows what Wine has to say.
+
+## Developing
+
+```sh
+direnv allow   # or: nix develop
+nix flake check
+```
+
+The check starts LINE on a virtual screen, without a network, and waits for its
+login window and tray icon. Logging in is not covered.
