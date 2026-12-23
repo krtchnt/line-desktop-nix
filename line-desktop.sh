@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start LINE under Wine, first making its Wine prefix where there is none.
-# package.nix sets client, no_shadow, set_theme, thai_fonts,
-# version and dpi ahead of this.
+# package.nix sets client, no_shadow, set_theme, thai_font, thai_files, version
+# and dpi ahead of this.
 # shellcheck disable=SC2154
 set -euo pipefail
 
@@ -30,10 +30,9 @@ apply_theme() {
   wine "$set_theme" "$light"
 }
 
-# What LINE's installer would put in the registry, the scale, and the font for
-# Thai: where its own lacks a letter, Qt tries Arial Unicode MS before any other.
-# LINE reads where it is from
-# there, and refuses to start without.
+# What LINE's installer would put in the registry: LINE reads where it is from
+# there, and refuses to start without. Also the scale, and the font for Thai:
+# where LINE's own lacks a letter, Qt tries Arial Unicode MS before any other.
 settings() {
   local bin="C:\\\\users\\\\$user\\\\AppData\\\\Local\\\\LINE\\\\bin"
   cat <<EOF
@@ -48,7 +47,7 @@ Windows Registry Editor Version 5.00
 "LogPixels"=dword:$(printf %08x "$dpi")
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
-"Arial Unicode MS"="LINE Desktop Thai"
+"Arial Unicode MS"="$thai_font"
 
 [HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts]
 "LINE Desktop Thai Regular (TrueType)"="line-desktop-thai-Regular.ttf"
@@ -90,7 +89,10 @@ export WINEPREFIX=$prefix
 mkdir -p "$prefix/$line/bin"
 ln -sfn "$client" "$prefix/$line/bin/current"
 ln -sfn current/LineLauncher.exe "$prefix/$line/bin/LineLauncher.exe"
-ln -sf "$thai_fonts"/*.ttf "$prefix/drive_c/windows/Fonts/"
+rm -f "$prefix"/drive_c/windows/Fonts/line-desktop-thai-*.ttf
+if [[ $thai_files ]]; then
+  ln -s "$thai_files"/*.ttf "$prefix/drive_c/windows/Fonts/"
+fi
 apply_settings
 
 exec {lock}>&-

@@ -22,6 +22,8 @@
   dpi ? 96,
   # Change LINE's copy of Qt so that letters are spaced evenly
   patchQt ? false,
+  # The family of an installed font for Thai, instead of the one brought along
+  thaiFont ? null,
 }:
 let
   # LINE is 64-bit and its launcher 32-bit; the plain `wine` runs only the latter.
@@ -64,9 +66,10 @@ let
     ${lib.optionalString patchQt patch}
   '';
 
-  # LINE's font has no Thai. Noto's has, but usually comes as one file for all
-  # weights, of which Wine sees only the regular. So take the separate ones, under
-  # a name that keeps them apart from any Noto installed.
+  # LINE's font has no Thai. Noto's has, but usually comes as one variable file
+  # for all weights, of which Wine (11.23 too) and this Qt know only the regular.
+  # So take the separate ones, under a name that keeps them apart from any Noto
+  # installed.
   thaiFonts =
     runCommand "line-desktop-thai-fonts"
       {
@@ -114,7 +117,8 @@ let
       client=${client}
       no_shadow=${noShadow}/lib/no-shadow.so
       set_theme=${setTheme}/bin/set-theme.exe
-      thai_fonts=${thaiFonts}
+      thai_font=${lib.escapeShellArg (if thaiFont == null then "LINE Desktop Thai" else thaiFont)}
+      thai_files=${lib.optionalString (thaiFont == null) thaiFonts}
       version=${version}
       dpi=${toString dpi}
     ''
