@@ -1,9 +1,13 @@
 # LINE started for real, without a network or a screen: it has to put up its
 # login window and tray icon, from a first setup that was cut short as well as a second time,
 # and starting it while it runs has to come back rather than hang.
+# It also has to turn dark once the desktop, which ./check-portal.py plays, does.
 {
   runCommand,
+  dbus,
+  imagemagick,
   line-desktop,
+  python3,
   xprop,
   xvfb-run,
   xwininfo,
@@ -11,8 +15,11 @@
 runCommand "line-desktop-starts"
   {
     nativeBuildInputs = [
+      dbus
+      imagemagick
       line-desktop
       line-desktop.wine
+      (python3.withPackages (packages: [ packages.dbus-fast ]))
       xprop
       xvfb-run
       xwininfo
@@ -29,6 +36,8 @@ runCommand "line-desktop-starts"
 
     cat >starts.sh <<'EOF'
     set -e
+    python3 ${./check-portal.py} &
+    portal=$!
     line-desktop &
     # Of line.exe's own: its launcher, which shows any error, has a LINE too
     for _ in {1..90}; do
@@ -44,9 +53,21 @@ runCommand "line-desktop-starts"
             exit 1
           fi
         done
+        # Its logo's row, left of the logo
+        is_dark() {
+          [[ $(import -window root -crop 1x1+360+320 -colorspace gray -format '%[fx:mean < 0.5]' info:) == 1 ]]
+        }
+        is_dark && exit 1
+        kill -USR1 "$portal"
+        sleep 5
+        if ! is_dark; then
+          echo "LINE did not turn dark" >&2
+          exit 1
+        fi
         # LINE itself fails when it already runs; 124 is the timeout
         timeout 30 line-desktop || [[ $? -ne 124 ]]
         WINEPREFIX=$1 wineserver --kill
+        kill "$portal"
         exit 0
       fi
     done
@@ -55,7 +76,8 @@ runCommand "line-desktop-starts"
     EOF
     for run in first second; do
       echo "$run start"
-      xvfb-run --auto-servernum bash starts.sh "$prefix"
+      dbus-run-session --config-file=${dbus}/share/dbus-1/session.conf -- \
+        xvfb-run --auto-servernum --server-args='-screen 0 1280x900x24' bash starts.sh "$prefix"
     done
     touch $out
   ''

@@ -21,8 +21,8 @@ Wine. LINE has no Linux version. This is not made or supported by LINE.
 }
 ```
 
-LINE is light or dark as the desktop is when it starts, unless set otherwise in
-LINE's own settings.
+LINE's "System setting" for light or dark follows the desktop's, also while it
+runs. Thai is in the font that fontconfig prefers for it.
 
 Then start LINE from the menu, or with `line-desktop`. The first start takes
 some seconds more, to set up Wine.

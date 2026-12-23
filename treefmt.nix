@@ -5,6 +5,7 @@
     clang-format.enable = true;
     # The README's table, which mdformat would flatten without it
     mdformat.plugins = ps: [ ps.mdformat-gfm ];
+    ruff-format.enable = true;
     shellcheck.enable = true;
     shfmt.enable = true;
   };

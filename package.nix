@@ -1,14 +1,17 @@
 {
   lib,
   stdenvNoCC,
-  systemd,
   coreutils,
   copyDesktopItems,
   diffutils,
   fetchzip,
+  fontconfig,
+  gawk,
+  glib,
   icoutils,
   libx11,
   makeDesktopItem,
+  pkgsCross,
   util-linux,
   wineWow64Packages,
   runCommand,
@@ -47,18 +50,26 @@ let
     $CC -shared -fPIC -Wall -Wextra -Werror -O2 -o $out/lib/no-shadow.so ${./no-shadow.c} -lX11
   '';
 
+  setTheme = pkgsCross.mingwW64.runCommandCC "line-desktop-set-theme" { } ''
+    mkdir -p $out/bin
+    $CC -municode -mwindows -Wall -Wextra -Werror -O2 -o $out/bin/set-theme.exe ${./set-theme.c}
+  '';
+
   launcher = writeShellApplication {
     name = "line-desktop";
     runtimeInputs = [
       coreutils
       diffutils
-      systemd # busctl
+      fontconfig
+      gawk
+      glib # gdbus
       util-linux
       wine
     ];
     text = ''
       client=${client}
       no_shadow=${noShadow}/lib/no-shadow.so
+      set_theme=${setTheme}/bin/set-theme.exe
       version=${version}
       dpi=${toString dpi}
     ''
