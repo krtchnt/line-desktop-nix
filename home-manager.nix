@@ -32,15 +32,9 @@ in
         signature of that file no longer matches, to which LINE might object.
       '';
     };
-
-    autostart = lib.mkEnableOption "starting LINE at login";
   };
 
   config = lib.mkIf cfg.enable {
     home.packages = [ package ];
-
-    xdg.configFile."autostart/line-desktop.desktop" = lib.mkIf cfg.autostart {
-      source = "${package}/share/applications/line-desktop.desktop";
-    };
   };
 }

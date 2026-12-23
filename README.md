@@ -16,7 +16,6 @@ Wine. LINE has no Linux version. This is not made or supported by LINE.
   programs.line-desktop = {
     enable = true;
     patchQt = true; # even letter spacing; off unless set, see below
-    autostart = true; # at login; off unless set
   };
 }
 ```
@@ -31,6 +30,21 @@ set `xresources.properties."Xft.dpi"` in Home Manager to 96 times the scale.
 
 Then start LINE from the menu, or with `line-desktop`. The first start takes
 some seconds more, to set up Wine.
+
+To start LINE at login, add it in the desktop's own settings for that, or in
+Home Manager:
+
+```nix
+xdg.autostart = {
+  enable = true;
+  entries = [
+    "${config.home.profileDirectory}/share/applications/line-desktop.desktop"
+  ];
+};
+```
+
+"Run LINE when Windows starts" in LINE does not do that: "Windows" is Wine here,
+which starts only along with LINE.
 
 To only try it: `nix run github:krtchnt/line-desktop-nix`.
 
