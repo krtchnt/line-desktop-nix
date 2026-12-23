@@ -15,7 +15,6 @@ Wine. LINE has no Linux version. This is not made or supported by LINE.
   imports = [ inputs.line-desktop-nix.homeModules.default ];
   programs.line-desktop = {
     enable = true;
-    dpi = 120; # 96 times the screen's scale, here 125%
     patchQt = true; # even letter spacing; off unless set, see below
     autostart = true; # at login; off unless set
   };
@@ -25,6 +24,10 @@ Wine. LINE has no Linux version. This is not made or supported by LINE.
 LINE's "System setting" for light or dark follows the desktop's, also while it
 runs. Thai is in the sans-serif font that fontconfig prefers for it, so one has
 to be installed.
+
+LINE is drawn at the scale that the desktop gives X11 programs when it starts,
+in the X resource `Xft.dpi`. Plasma sets it. Elsewhere, if LINE is too small,
+set `xresources.properties."Xft.dpi"` in Home Manager to 96 times the scale.
 
 Then start LINE from the menu, or with `line-desktop`. The first start takes
 some seconds more, to set up Wine.

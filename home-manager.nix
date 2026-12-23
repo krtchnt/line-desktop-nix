@@ -7,7 +7,7 @@ self:
 }:
 let
   cfg = config.programs.line-desktop;
-  package = cfg.package.override { inherit (cfg) dpi patchQt; };
+  package = cfg.package.override { inherit (cfg) patchQt; };
 in
 {
   options.programs.line-desktop = {
@@ -17,17 +17,7 @@ in
       type = lib.types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
       defaultText = lib.literalExpression "line-desktop-nix.packages.\${pkgs.stdenv.hostPlatform.system}.default";
-      description = "The package providing {command}`line-desktop`, before the options below are applied to it.";
-    };
-
-    dpi = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 96;
-      example = 120;
-      description = ''
-        How large LINE draws itself: 96 times the scale of the screen, so 120
-        for 125%. For desktops that leave scaling to X11 programs themselves.
-      '';
+      description = "The package providing {command}`line-desktop`, before {option}`programs.line-desktop.patchQt` is applied.";
     };
 
     patchQt = lib.mkOption {

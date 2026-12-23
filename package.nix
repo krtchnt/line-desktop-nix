@@ -19,9 +19,8 @@
   runCommandCC,
   writers,
   writeShellApplication,
+  xrdb,
   xxd,
-  # Wine's own, for a screen at 100%; 120 is 125%, 144 is 150%
-  dpi ? 96,
   # Change LINE's copy of Qt so that letters are spaced evenly
   patchQt ? false,
 }:
@@ -91,6 +90,7 @@ let
       glib # gdbus
       util-linux
       wine
+      xrdb
     ];
     text = ''
       client=${client}
@@ -98,7 +98,6 @@ let
       set_theme=${setTheme}/bin/set-theme.exe
       split_font=${splitFont}
       version=${version}
-      dpi=${toString dpi}
     ''
     + builtins.readFile ./line-desktop.sh;
   };

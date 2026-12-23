@@ -11,6 +11,7 @@
   noto-fonts,
   python3,
   xprop,
+  xrdb,
   xvfb-run,
   xwininfo,
 }:
@@ -23,6 +24,7 @@ runCommand "line-desktop-starts"
       line-desktop.wine
       (python3.withPackages (packages: [ packages.dbus-fast ]))
       xprop
+      xrdb
       xvfb-run
       xwininfo
     ];
@@ -44,6 +46,7 @@ runCommand "line-desktop-starts"
     set -e
     python3 ${./check-portal.py} &
     portal=$!
+    echo "Xft.dpi: $2" | xrdb -nocpp -merge
     line-desktop &
     # Of line.exe's own: its launcher, which shows any error, has a LINE too
     for _ in {1..90}; do
@@ -51,6 +54,10 @@ runCommand "line-desktop-starts"
       windows=$(xwininfo -root -tree)
       if grep '"LINE": ("line.exe"' <<<"$windows" &&
         grep '"QTrayIconMessageWindow": ("line.exe"' <<<"$windows"; then
+        if ! grep "\"LINE\": (\"line.exe\".* $((604 * $2 / 96))x$((416 * $2 / 96))+" <<<"$windows"; then
+          echo "LINE is not scaled to $2 DPI" >&2
+          exit 1
+        fi
         # Of its windows only the shadow has no name and is transient
         for window in $(grep '(has no name): ("line.exe"' <<<"$windows" | awk '{ print $1 }'); do
           if xprop -id "$window" WM_TRANSIENT_FOR | grep 'window id' &&
@@ -80,10 +87,11 @@ runCommand "line-desktop-starts"
     echo "LINE's window did not appear" >&2
     exit 1
     EOF
-    for run in first second; do
-      echo "$run start"
+    # A login window of 604x416 at 100% is 755x520 at 125%
+    for dpi in 96 120; do
+      echo "start at $dpi DPI"
       dbus-run-session --config-file=${dbus}/share/dbus-1/session.conf -- \
-        xvfb-run --auto-servernum --server-args='-screen 0 1280x900x24' bash starts.sh "$prefix"
+        xvfb-run --auto-servernum --server-args='-screen 0 1280x900x24 -noreset' bash starts.sh "$prefix" "$dpi"
     done
     ls $prefix/drive_c/windows/Fonts/line-desktop-thai-{Regular,Bold}.ttf
     grep '"Arial Unicode MS"="LINE Desktop Thai"' $prefix/user.reg

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start LINE under Wine, first making its Wine prefix where there is none.
-# package.nix sets client, no_shadow, set_theme, split_font, version and
-# dpi ahead of this.
+# package.nix sets client, no_shadow, set_theme, split_font and version
+# ahead of this.
 # shellcheck disable=SC2154
 set -euo pipefail
 
@@ -28,6 +28,14 @@ apply_theme() {
     org.freedesktop.appearance color-scheme 2>/dev/null) || true
   if [[ $scheme == *"uint32 1>"* ]]; then light=0; fi
   wine "$set_theme" "$light"
+}
+
+# The scale that the desktop tells X11 programs to draw at: 96 is 100%, 120 is
+# 125%. Desktops that do not say, or that scale these programs themselves, get 96.
+desktop_dpi() {
+  local dpi
+  dpi=$(xrdb -query 2>/dev/null | awk '$1 == "Xft.dpi:" { print int($2) }') || true
+  echo "$((dpi > 0 ? dpi : 96))"
 }
 
 # LINE's font has no Thai. Of fonts that do, Qt would take just any, serif or not,
@@ -66,7 +74,7 @@ Windows Registry Editor Version 5.00
 "NewVersionCandidate"="$version"
 
 [HKEY_CURRENT_USER\\Control Panel\\Desktop]
-"LogPixels"=dword:$(printf %08x "$dpi")
+"LogPixels"=dword:$(printf %08x "$(desktop_dpi)")
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
 "Arial Unicode MS"=${thai_font:+\"}${thai_font:--}${thai_font:+\"}
