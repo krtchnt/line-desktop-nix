@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Start LINE under Wine, first making its Wine prefix where there is none.
-# package.nix sets client, no_shadow, set_theme, version and dpi ahead of this.
+# package.nix sets client, no_shadow, set_theme, thai_fonts,
+# version and dpi ahead of this.
 # shellcheck disable=SC2154
 set -euo pipefail
 
@@ -29,20 +30,11 @@ apply_theme() {
   wine "$set_theme" "$light"
 }
 
-# The sans-serif family for Thai that fontconfig prefers, if there is any.
-thai_font() {
-  fc-match --sort --format '%{family[0]}|%{lang}\n' sans-serif:lang=th |
-    awk -F '|' '!found && "|" $0 "|" ~ /[|]th[|]/ { print $1; found = 1 }'
-}
-
-# What LINE's installer would put in the registry. LINE reads where it is from
+# What LINE's installer would put in the registry, the scale, and the font for
+# Thai: where its own lacks a letter, Qt tries Arial Unicode MS before any other.
+# LINE reads where it is from
 # there, and refuses to start without.
 settings() {
-  # The font of LINE has no Thai. Qt then tries this one of Windows before any
-  # other that has it, which may be a serif one.
-  local thai
-  thai=$(thai_font)
-  if [[ $thai ]]; then thai="\"$thai\""; else thai=-; fi
   local bin="C:\\\\users\\\\$user\\\\AppData\\\\Local\\\\LINE\\\\bin"
   cat <<EOF
 Windows Registry Editor Version 5.00
@@ -56,7 +48,11 @@ Windows Registry Editor Version 5.00
 "LogPixels"=dword:$(printf %08x "$dpi")
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
-"Arial Unicode MS"=$thai
+"Arial Unicode MS"="LINE Desktop Thai"
+
+[HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts]
+"LINE Desktop Thai Regular (TrueType)"="line-desktop-thai-Regular.ttf"
+"LINE Desktop Thai Bold (TrueType)"="line-desktop-thai-Bold.ttf"
 EOF
 }
 
@@ -94,6 +90,7 @@ export WINEPREFIX=$prefix
 mkdir -p "$prefix/$line/bin"
 ln -sfn "$client" "$prefix/$line/bin/current"
 ln -sfn current/LineLauncher.exe "$prefix/$line/bin/LineLauncher.exe"
+ln -sf "$thai_fonts"/*.ttf "$prefix/drive_c/windows/Fonts/"
 apply_settings
 
 exec {lock}>&-

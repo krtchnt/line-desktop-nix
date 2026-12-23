@@ -5,8 +5,6 @@
   copyDesktopItems,
   diffutils,
   fetchzip,
-  fontconfig,
-  gawk,
   glib,
   icoutils,
   libx11,
@@ -14,9 +12,12 @@
   pkgsCross,
   util-linux,
   wineWow64Packages,
+  noto-fonts,
+  python3,
   runCommand,
   runCommandCC,
   writeShellApplication,
+  xxd,
   # Wine's own, for a screen at 100%; 120 is 125%, 144 is 150%
   dpi ? 96,
 }:
@@ -39,11 +40,52 @@ let
 
   # LINE has Qt draw text through Windows, which in Wine squeezes the strokes of
   # small letters, Thai ones most of all, into whole pixels. Qt can do it itself.
-  client = runCommand "line-desktop-client-${version}" { } ''
+  #
+  # For Windows it then rounds the width of every letter to whole pixels, which
+  # leaves gaps within words. That default, HintFull, has no setting: it is the 3
+  # in `mov edx, 3` of QFontEngineFT::create, and is made the 0 of
+  # HintNone, as Qt has it elsewhere. Qt is under the LGPL.
+  client = runCommand "line-desktop-client-${version}" { nativeBuildInputs = [ xxd ]; } ''
     cp --recursive --symbolic-link ${published} $out
     chmod u+w $out
     printf '[Platforms]\nWindowsArguments = fontengine=freetype\n' >$out/qt.conf
+
+    cd $out
+    if [[ $(xxd -s 0x448a2a -l 4 -p ${published}/Qt6Gui.dll) != 03000000 ]]; then
+      echo "Qt6Gui.dll is not the one this was made for" >&2
+      exit 1
+    fi
+    cp --remove-destination ${published}/Qt6Gui.dll .
+    chmod u+w Qt6Gui.dll
+    echo 448a2a: 00 | xxd -r - Qt6Gui.dll
   '';
+
+  # LINE's font has no Thai. Noto's has, but usually comes as one file for all
+  # weights, of which Wine sees only the regular. So take the separate ones, under
+  # a name that keeps them apart from any Noto installed.
+  thaiFonts =
+    runCommand "line-desktop-thai-fonts"
+      {
+        nativeBuildInputs = [ (python3.withPackages (packages: [ packages.fonttools ])) ];
+      }
+      ''
+        mkdir $out
+        for style in Regular Bold; do
+          python3 - ${noto-fonts.src}/fonts/NotoSansThai/unhinted/ttf/NotoSansThai-$style.ttf \
+            $out/line-desktop-thai-$style.ttf <<'EOF'
+        import sys
+        from fontTools.ttLib import TTFont
+
+        font = TTFont(sys.argv[1])
+        for record in font["name"].names:
+            if record.nameID in (1, 3, 4, 6, 16):
+                name = record.toUnicode()
+                name = name.replace("Noto Sans Thai", "LINE Desktop Thai")
+                record.string = name.replace("NotoSansThai", "LINEDesktopThai")
+        font.save(sys.argv[2])
+        EOF
+        done
+      '';
 
   noShadow = runCommandCC "line-desktop-no-shadow" { buildInputs = [ libx11 ]; } ''
     mkdir -p $out/lib
@@ -60,8 +102,6 @@ let
     runtimeInputs = [
       coreutils
       diffutils
-      fontconfig
-      gawk
       glib # gdbus
       util-linux
       wine
@@ -70,6 +110,7 @@ let
       client=${client}
       no_shadow=${noShadow}/lib/no-shadow.so
       set_theme=${setTheme}/bin/set-theme.exe
+      thai_fonts=${thaiFonts}
       version=${version}
       dpi=${toString dpi}
     ''
