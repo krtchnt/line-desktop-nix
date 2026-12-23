@@ -7,6 +7,8 @@
   dbus,
   imagemagick,
   line-desktop,
+  makeFontsConf,
+  noto-fonts,
   python3,
   xprop,
   xvfb-run,
@@ -27,6 +29,10 @@ runCommand "line-desktop-starts"
   }
   ''
     export HOME=$PWD/home
+    # A variable one, to be split
+    export FONTCONFIG_FILE=${
+      makeFontsConf { fontDirectories = [ (noto-fonts.override { variants = [ "Noto Sans Thai" ]; }) ]; }
+    }
     mkdir home
     prefix=$HOME/.local/share/line-desktop
 
@@ -79,5 +85,7 @@ runCommand "line-desktop-starts"
       dbus-run-session --config-file=${dbus}/share/dbus-1/session.conf -- \
         xvfb-run --auto-servernum --server-args='-screen 0 1280x900x24' bash starts.sh "$prefix"
     done
+    ls $prefix/drive_c/windows/Fonts/line-desktop-thai-{Regular,Bold}.ttf
+    grep '"Arial Unicode MS"="LINE Desktop Thai"' $prefix/user.reg
     touch $out
   ''

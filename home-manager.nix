@@ -7,7 +7,7 @@ self:
 }:
 let
   cfg = config.programs.line-desktop;
-  package = cfg.package.override { inherit (cfg) dpi patchQt thaiFont; };
+  package = cfg.package.override { inherit (cfg) dpi patchQt; };
 in
 {
   options.programs.line-desktop = {
@@ -40,19 +40,6 @@ in
 
         LINE itself is not changed and runs with it as of 9.14.0, but the
         signature of that file no longer matches, to which LINE might object.
-      '';
-    };
-
-    thaiFont = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "Sarabun";
-      description = ''
-        The family of an installed font to show Thai in. By default this is the
-        Noto Sans Thai that comes with this package.
-
-        Bold needs a family with a file of its own for it. Of a variable font,
-        as Noto is in Nixpkgs, Wine sees only the regular weight.
       '';
     };
 

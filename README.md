@@ -23,8 +23,8 @@ Wine. LINE has no Linux version. This is not made or supported by LINE.
 ```
 
 LINE's "System setting" for light or dark follows the desktop's, also while it
-runs. Thai is in the Noto Sans Thai that comes along, or in the installed font
-that `thaiFont` names.
+runs. Thai is in the sans-serif font that fontconfig prefers for it, so one has
+to be installed.
 
 Then start LINE from the menu, or with `line-desktop`. The first start takes
 some seconds more, to set up Wine.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start LINE under Wine, first making its Wine prefix where there is none.
-# package.nix sets client, no_shadow, set_theme, thai_font, thai_files, version
-# and dpi ahead of this.
+# package.nix sets client, no_shadow, set_theme, split_font, version and
+# dpi ahead of this.
 # shellcheck disable=SC2154
 set -euo pipefail
 
@@ -30,6 +30,28 @@ apply_theme() {
   wine "$set_theme" "$light"
 }
 
+# LINE's font has no Thai. Of fonts that do, Qt would take just any, serif or not,
+# so look up which one fontconfig prefers. Neither Wine (11.23 too) nor this Qt
+# knows the weights within a variable font, as Noto is in Nixpkgs, so LINE gets
+# those as separate files, under a name that keeps them apart from the original.
+choose_thai_font() {
+  local fonts=$WINEPREFIX/drive_c/windows/Fonts chosen=$WINEPREFIX/line-desktop.font
+  local file index
+  IFS='|' read -r thai_font index file < <(
+    fc-match --sort --format '%{family[0]}|%{index}|%{file}|%{lang}\n' sans-serif:lang=th |
+      awk -F '|' '!found && $0 "|" ~ /[|]th[|]/ { print $1 "|" $2 "|" $3; found = 1 }'
+  ) || return 0
+
+  file=$(realpath "$file")
+  if [[ ! -e $chosen || $(<"$chosen") != "$split_font $index $file" ]]; then
+    rm -f "$fonts"/line-desktop-thai-*.ttf
+    "$split_font" "$file" $((index & 0xffff)) "LINE Desktop Thai" "$fonts" ||
+      echo "line-desktop: cannot split $file, so Thai will have no bold" >&2
+    echo "$split_font $index $file" >"$chosen"
+  fi
+  if [[ -e $fonts/line-desktop-thai-Bold.ttf ]]; then thai_font="LINE Desktop Thai"; fi
+}
+
 # What LINE's installer would put in the registry: LINE reads where it is from
 # there, and refuses to start without. Also the scale, and the font for Thai:
 # where LINE's own lacks a letter, Qt tries Arial Unicode MS before any other.
@@ -47,7 +69,7 @@ Windows Registry Editor Version 5.00
 "LogPixels"=dword:$(printf %08x "$dpi")
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
-"Arial Unicode MS"="$thai_font"
+"Arial Unicode MS"=${thai_font:+\"}${thai_font:--}${thai_font:+\"}
 
 [HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts]
 "LINE Desktop Thai Regular (TrueType)"="line-desktop-thai-Regular.ttf"
@@ -89,10 +111,8 @@ export WINEPREFIX=$prefix
 mkdir -p "$prefix/$line/bin"
 ln -sfn "$client" "$prefix/$line/bin/current"
 ln -sfn current/LineLauncher.exe "$prefix/$line/bin/LineLauncher.exe"
-rm -f "$prefix"/drive_c/windows/Fonts/line-desktop-thai-*.ttf
-if [[ $thai_files ]]; then
-  ln -s "$thai_files"/*.ttf "$prefix/drive_c/windows/Fonts/"
-fi
+thai_font=
+choose_thai_font
 apply_settings
 
 exec {lock}>&-

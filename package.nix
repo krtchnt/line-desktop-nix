@@ -5,6 +5,8 @@
   copyDesktopItems,
   diffutils,
   fetchzip,
+  fontconfig,
+  gawk,
   glib,
   icoutils,
   libx11,
@@ -12,18 +14,16 @@
   pkgsCross,
   util-linux,
   wineWow64Packages,
-  noto-fonts,
-  python3,
+  python3Packages,
   runCommand,
   runCommandCC,
+  writers,
   writeShellApplication,
   xxd,
   # Wine's own, for a screen at 100%; 120 is 125%, 144 is 150%
   dpi ? 96,
   # Change LINE's copy of Qt so that letters are spaced evenly
   patchQt ? false,
-  # The family of an installed font for Thai, instead of the one brought along
-  thaiFont ? null,
 }:
 let
   # LINE is 64-bit and its launcher 32-bit; the plain `wine` runs only the latter.
@@ -66,33 +66,10 @@ let
     ${lib.optionalString patchQt patch}
   '';
 
-  # LINE's font has no Thai. Noto's has, but usually comes as one variable file
-  # for all weights, of which Wine (11.23 too) and this Qt know only the regular.
-  # So take the separate ones, under a name that keeps them apart from any Noto
-  # installed.
-  thaiFonts =
-    runCommand "line-desktop-thai-fonts"
-      {
-        nativeBuildInputs = [ (python3.withPackages (packages: [ packages.fonttools ])) ];
-      }
-      ''
-        mkdir $out
-        for style in Regular Bold; do
-          python3 - ${noto-fonts.src}/fonts/NotoSansThai/unhinted/ttf/NotoSansThai-$style.ttf \
-            $out/line-desktop-thai-$style.ttf <<'EOF'
-        import sys
-        from fontTools.ttLib import TTFont
-
-        font = TTFont(sys.argv[1])
-        for record in font["name"].names:
-            if record.nameID in (1, 3, 4, 6, 16):
-                name = record.toUnicode()
-                name = name.replace("Noto Sans Thai", "LINE Desktop Thai")
-                record.string = name.replace("NotoSansThai", "LINEDesktopThai")
-        font.save(sys.argv[2])
-        EOF
-        done
-      '';
+  splitFont = writers.writePython3 "line-desktop-split-font" {
+    libraries = [ python3Packages.fonttools ];
+    doCheck = false; # ruff formats it, to longer lines than flake8 allows
+  } (builtins.readFile ./split-font.py);
 
   noShadow = runCommandCC "line-desktop-no-shadow" { buildInputs = [ libx11 ]; } ''
     mkdir -p $out/lib
@@ -109,6 +86,8 @@ let
     runtimeInputs = [
       coreutils
       diffutils
+      fontconfig
+      gawk
       glib # gdbus
       util-linux
       wine
@@ -117,8 +96,7 @@ let
       client=${client}
       no_shadow=${noShadow}/lib/no-shadow.so
       set_theme=${setTheme}/bin/set-theme.exe
-      thai_font=${lib.escapeShellArg (if thaiFont == null then "LINE Desktop Thai" else thaiFont)}
-      thai_files=${lib.optionalString (thaiFont == null) thaiFonts}
+      split_font=${splitFont}
       version=${version}
       dpi=${toString dpi}
     ''
