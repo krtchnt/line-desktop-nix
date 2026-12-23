@@ -16,9 +16,20 @@ export WINEDEBUG=${WINEDEBUG:--all}
 #   neither of which LINE uses
 export WINEDLLOVERRIDES="LineUpdater.exe,winemenubuilder.exe,mscoree,mshtml="
 
+# Whether the desktop prefers dark, as LINE's "System setting" is to follow.
+prefers_dark() {
+  local scheme
+  scheme=$(busctl --user --timeout=2 call org.freedesktop.portal.Desktop \
+    /org/freedesktop/portal/desktop org.freedesktop.portal.Settings \
+    ReadOne ss org.freedesktop.appearance color-scheme 2>/dev/null) &&
+    [[ $scheme == "v u 1" ]]
+}
+
 # What LINE's installer would put in the registry. LINE reads where it is from
 # there, and refuses to start without.
 settings() {
+  local light=1
+  if prefers_dark; then light=0; fi
   local bin="C:\\\\users\\\\$user\\\\AppData\\\\Local\\\\LINE\\\\bin"
   cat <<EOF
 Windows Registry Editor Version 5.00
@@ -30,14 +41,17 @@ Windows Registry Editor Version 5.00
 
 [HKEY_CURRENT_USER\\Control Panel\\Desktop]
 "LogPixels"=dword:$(printf %08x "$dpi")
+
+[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize]
+"AppsUseLightTheme"=dword:0000000$light
 EOF
 }
 
 # Import the settings into the prefix, unless it has these very ones.
 apply_settings() {
   local file=$WINEPREFIX/line-desktop.reg
-  if [[ ! -e $file || $(<"$file") != "$(settings)" ]]; then
-    settings >"$file.new"
+  settings >"$file.new"
+  if ! cmp --quiet "$file.new" "$file"; then
     wine regedit /S "Z:$file.new" {lock}>&-
     mv "$file.new" "$file"
   fi

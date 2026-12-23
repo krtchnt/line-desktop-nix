@@ -1,14 +1,17 @@
 {
   lib,
   stdenvNoCC,
+  systemd,
   coreutils,
   copyDesktopItems,
+  diffutils,
   fetchzip,
   icoutils,
   libx11,
   makeDesktopItem,
   util-linux,
   wineWow64Packages,
+  runCommand,
   runCommandCC,
   writeShellApplication,
   # Wine's own, for a screen at 100%; 120 is 125%, 144 is 150%
@@ -24,12 +27,20 @@ let
   # tried on 2026-12-24.
   version = "9.14.0.3764";
 
-  client = fetchzip {
-    name = "line-desktop-client-${version}";
+  published = fetchzip {
+    name = "line-desktop-published-${version}";
     url = "https://desktop.line-scdn.net/win/bin/real/${version}/LINE.zip";
     hash = "sha256-5X57lS9Pj0JAlMGXij/F6yR/oz7J93Yz8LCaVNlNdCk=";
     stripRoot = false;
   };
+
+  # LINE has Qt draw text through Windows, which in Wine squeezes the strokes of
+  # small letters, Thai ones most of all, into whole pixels. Qt can do it itself.
+  client = runCommand "line-desktop-client-${version}" { } ''
+    cp --recursive --symbolic-link ${published} $out
+    chmod u+w $out
+    printf '[Platforms]\nWindowsArguments = fontengine=freetype\n' >$out/qt.conf
+  '';
 
   noShadow = runCommandCC "line-desktop-no-shadow" { buildInputs = [ libx11 ]; } ''
     mkdir -p $out/lib
@@ -40,6 +51,8 @@ let
     name = "line-desktop";
     runtimeInputs = [
       coreutils
+      diffutils
+      systemd # busctl
       util-linux
       wine
     ];

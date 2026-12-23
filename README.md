@@ -21,6 +21,9 @@ Wine. LINE has no Linux version. This is not made or supported by LINE.
 }
 ```
 
+LINE is light or dark as the desktop is when it starts, unless set otherwise in
+LINE's own settings.
+
 Then start LINE from the menu, or with `line-desktop`. The first start takes
 some seconds more, to set up Wine.
 
