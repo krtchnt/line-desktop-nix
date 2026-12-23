@@ -112,6 +112,8 @@ fi
 {
   exec {changes}< <(exec gdbus monitor "${portal[@]}" 2>/dev/null)
   monitor=$!
+  # Also when this is killed, as by closing its terminal
+  trap 'kill "$monitor" 2>/dev/null || true' EXIT
   apply_theme
   while read -r change; do
     if [[ $change == *SettingChanged*"'color-scheme'"* ]]; then apply_theme; fi
@@ -121,6 +123,5 @@ fi
   status=0
   start "$@" || status=$?
   wineserver --wait
-  kill "$monitor" 2>/dev/null || true
 } 9>&-
 exit "$status"
