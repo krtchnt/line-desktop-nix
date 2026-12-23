@@ -16,6 +16,7 @@ Wine. LINE has no Linux version. This is not made or supported by LINE.
   programs.line-desktop = {
     enable = true;
     dpi = 120; # 96 times the screen's scale, here 125%
+    patchQt = true; # even letter spacing; off unless set, see below
     autostart = true; # at login; off unless set
   };
 }
@@ -45,6 +46,14 @@ As tried on 2026-12-24:
 LINE's updater would replace 9.14.0 with 26.x within minutes, so it is kept from
 running. The day LINE's servers turn 9.14.0 away as well, this stops working,
 and there is no newer version to move to unless LINE or Wine changes.
+
+## Letter spacing
+
+The Qt that comes with LINE rounds the width of each letter to whole pixels,
+which leaves small gaps within words, most visibly in Thai. It has no setting
+for that. `patchQt` changes the one byte behind it. LINE itself is left as it
+is, and runs with it, but the signature of that file no longer matches. LINE
+might come to object to that, so it is yours to turn on.
 
 ## What it keeps
 

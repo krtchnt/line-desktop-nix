@@ -20,6 +20,8 @@
   xxd,
   # Wine's own, for a screen at 100%; 120 is 125%, 144 is 150%
   dpi ? 96,
+  # Change LINE's copy of Qt so that letters are spaced evenly
+  patchQt ? false,
 }:
 let
   # LINE is 64-bit and its launcher 32-bit; the plain `wine` runs only the latter.
@@ -38,18 +40,11 @@ let
     stripRoot = false;
   };
 
-  # LINE has Qt draw text through Windows, which in Wine squeezes the strokes of
-  # small letters, Thai ones most of all, into whole pixels. Qt can do it itself.
-  #
-  # For Windows it then rounds the width of every letter to whole pixels, which
-  # leaves gaps within words. That default, HintFull, has no setting: it is the 3
-  # in `mov edx, 3` of QFontEngineFT::create, and is made the 0 of
-  # HintNone, as Qt has it elsewhere. Qt is under the LGPL.
-  client = runCommand "line-desktop-client-${version}" { nativeBuildInputs = [ xxd ]; } ''
-    cp --recursive --symbolic-link ${published} $out
-    chmod u+w $out
-    printf '[Platforms]\nWindowsArguments = fontengine=freetype\n' >$out/qt.conf
-
+  # Qt for Windows rounds the width of every letter to whole pixels, which leaves
+  # gaps within words. That default, HintFull, has no setting: it is the 3 in
+  # `mov edx, 3` of QFontEngineFT::create, and is made the 0 of HintNone, as Qt
+  # has it elsewhere. Qt is under the LGPL.
+  patch = ''
     cd $out
     if [[ $(xxd -s 0x448a2a -l 4 -p ${published}/Qt6Gui.dll) != 03000000 ]]; then
       echo "Qt6Gui.dll is not the one this was made for" >&2
@@ -58,6 +53,15 @@ let
     cp --remove-destination ${published}/Qt6Gui.dll .
     chmod u+w Qt6Gui.dll
     echo 448a2a: 00 | xxd -r - Qt6Gui.dll
+  '';
+
+  # LINE has Qt draw text through Windows, which in Wine squeezes the strokes of
+  # small letters, Thai ones most of all, into whole pixels. Qt can do it itself.
+  client = runCommand "line-desktop-client-${version}" { nativeBuildInputs = [ xxd ]; } ''
+    cp --recursive --symbolic-link ${published} $out
+    chmod u+w $out
+    printf '[Platforms]\nWindowsArguments = fontengine=freetype\n' >$out/qt.conf
+    ${lib.optionalString patchQt patch}
   '';
 
   # LINE's font has no Thai. Noto's has, but usually comes as one file for all
@@ -92,7 +96,7 @@ let
     $CC -shared -fPIC -Wall -Wextra -Werror -O2 -o $out/lib/no-shadow.so ${./no-shadow.c} -lX11
   '';
 
-  setTheme = pkgsCross.mingwW64.runCommandCC "line-desktop-set-theme" { } ''
+  setTheme = pkgsCross.mingw-msvcrt-x86_64.runCommandCC "line-desktop-set-theme" { } ''
     mkdir -p $out/bin
     $CC -municode -mwindows -Wall -Wextra -Werror -O2 -o $out/bin/set-theme.exe ${./set-theme.c}
   '';

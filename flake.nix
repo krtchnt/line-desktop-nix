@@ -49,6 +49,9 @@
           starts = (pkgsFor system).callPackage ./check.nix {
             line-desktop = self.packages.${system}.default;
           };
+          starts-patched = (pkgsFor system).callPackage ./check.nix {
+            line-desktop = self.packages.${system}.default.override { patchQt = true; };
+          };
         }
       );
     };
