@@ -2,6 +2,7 @@
 # nixfmt, shfmt for .envrc, taplo).
 {
   programs = {
+    clang-format.enable = true;
     # The README's table, which mdformat would flatten without it
     mdformat.plugins = ps: [ ps.mdformat-gfm ];
     shellcheck.enable = true;

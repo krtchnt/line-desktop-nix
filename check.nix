@@ -4,6 +4,7 @@
 {
   runCommand,
   line-desktop,
+  xprop,
   xvfb-run,
   xwininfo,
 }:
@@ -12,6 +13,7 @@ runCommand "line-desktop-starts"
     nativeBuildInputs = [
       line-desktop
       line-desktop.wine
+      xprop
       xvfb-run
       xwininfo
     ];
@@ -34,6 +36,14 @@ runCommand "line-desktop-starts"
       windows=$(xwininfo -root -tree)
       if grep '"LINE": ("line.exe"' <<<"$windows" &&
         grep '"QTrayIconMessageWindow": ("line.exe"' <<<"$windows"; then
+        # Of its windows only the shadow has no name and is transient
+        for window in $(grep '(has no name): ("line.exe"' <<<"$windows" | awk '{ print $1 }'); do
+          if xprop -id "$window" WM_TRANSIENT_FOR | grep 'window id' &&
+            xwininfo -id "$window" | grep IsViewable; then
+            echo "LINE's shadow is shown" >&2
+            exit 1
+          fi
+        done
         # LINE itself fails when it already runs; 124 is the timeout
         timeout 30 line-desktop || [[ $? -ne 124 ]]
         WINEPREFIX=$1 wineserver --kill

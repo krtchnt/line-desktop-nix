@@ -5,9 +5,11 @@
   copyDesktopItems,
   fetchzip,
   icoutils,
+  libx11,
   makeDesktopItem,
   util-linux,
   wineWow64Packages,
+  runCommandCC,
   writeShellApplication,
   # Wine's own, for a screen at 100%; 120 is 125%, 144 is 150%
   dpi ? 96,
@@ -29,6 +31,11 @@ let
     stripRoot = false;
   };
 
+  noShadow = runCommandCC "line-desktop-no-shadow" { buildInputs = [ libx11 ]; } ''
+    mkdir -p $out/lib
+    $CC -shared -fPIC -Wall -Wextra -Werror -O2 -o $out/lib/no-shadow.so ${./no-shadow.c} -lX11
+  '';
+
   launcher = writeShellApplication {
     name = "line-desktop";
     runtimeInputs = [
@@ -38,6 +45,7 @@ let
     ];
     text = ''
       client=${client}
+      no_shadow=${noShadow}/lib/no-shadow.so
       version=${version}
       dpi=${toString dpi}
     ''

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start LINE under Wine, first making its Wine prefix where there is none.
-# package.nix sets client, version and dpi ahead of this.
+# package.nix sets client, no_shadow, version and dpi ahead of this.
 # shellcheck disable=SC2154
 set -euo pipefail
 
@@ -71,4 +71,4 @@ apply_settings
 
 exec {lock}>&-
 cd "$prefix/$line/bin/current"
-exec wine LINE.exe "$@"
+LD_PRELOAD=$no_shadow${LD_PRELOAD:+:$LD_PRELOAD} exec wine LINE.exe "$@"
