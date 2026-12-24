@@ -63,6 +63,8 @@ choose_thai_font() {
 # What LINE's installer would put in the registry: LINE reads where it is from
 # there, and refuses to start without. Also the scale, and the font for Thai:
 # where LINE's own lacks a letter, Qt tries Arial Unicode MS before any other.
+# LINE draws its own title bars, but leaves a margin around itself when maximised,
+# which Wine takes for wanting one from the window manager too, on top of its own.
 settings() {
   local bin="C:\\\\users\\\\$user\\\\AppData\\\\Local\\\\LINE\\\\bin"
   cat <<EOF
@@ -75,6 +77,9 @@ Windows Registry Editor Version 5.00
 
 [HKEY_CURRENT_USER\\Control Panel\\Desktop]
 "LogPixels"=dword:$(printf %08x "$(desktop_dpi)")
+
+[HKEY_CURRENT_USER\\Software\\Wine\\X11 Driver]
+"Decorated"="N"
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
 "Arial Unicode MS"=${thai_font:+\"}${thai_font:--}${thai_font:+\"}

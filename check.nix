@@ -95,5 +95,6 @@ runCommand "line-desktop-starts"
     done
     ls $prefix/drive_c/windows/Fonts/line-desktop-thai-{Regular,Bold}.ttf
     grep '"Arial Unicode MS"="LINE Desktop Thai"' $prefix/user.reg
+    grep '"Decorated"="N"' $prefix/user.reg
     touch $out
   ''
