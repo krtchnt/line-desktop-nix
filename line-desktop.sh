@@ -42,31 +42,38 @@ desktop_dpi() {
   echo "$((dpi > 0 ? dpi : 96))"
 }
 
-# LINE's font has no Thai. Of fonts that do, Qt would take just any, serif or not,
-# so look up which one fontconfig prefers. Neither Wine (11.23 too) nor this Qt
-# knows the weights within a variable font, as Noto is in Nixpkgs, so LINE gets
-# those as separate files, under a name that keeps them apart from the original.
-choose_thai_font() {
-  local fonts=$WINEPREFIX/drive_c/windows/Fonts chosen=$WINEPREFIX/line-desktop.font
+# LINE's font has neither Thai nor Chinese. Of fonts that do, Qt would take just any,
+# serif or not, so look up which one fontconfig prefers. Neither Wine (11.23 too)
+# nor this Qt knows the weights within a variable font, as Noto is in Nixpkgs, and
+# would draw all text in its default one, which is Thin for Chinese. So LINE gets
+# them as separate files, under a name that keeps them apart from the original.
+#
+# choose_font LANGUAGE NAME: sets $font to the family for it, or to nothing.
+choose_font() {
+  local language=$1 name="LINE Desktop $2" fonts=$WINEPREFIX/drive_c/windows/Fonts
+  local files=line-desktop-${2,,} chosen=$WINEPREFIX/line-desktop.font-${2,,}
   local file index
-  IFS='|' read -r thai_font index file < <(
-    fc-match --sort --format '%{family[0]}|%{index}|%{file}|%{lang}\n' sans-serif:lang=th |
-      awk -F '|' '!found && $0 "|" ~ /[|]th[|]/ { print $1 "|" $2 "|" $3; found = 1 }'
+  font=
+  IFS='|' read -r font index file < <(
+    fc-match --sort --format '%{family[0]}|%{index}|%{file}|%{lang}\n' "sans-serif:lang=$language" |
+      awk -F '|' -v "language=$language" \
+        '!found && $0 "|" ~ "[|]" language "[|]" { print $1 "|" $2 "|" $3; found = 1 }'
   ) || return 0
 
   file=$(realpath "$file")
   if [[ ! -e $chosen || $(<"$chosen") != "$split_font $index $file" ]]; then
-    rm -f "$fonts"/line-desktop-thai-*.ttf
-    "$split_font" "$file" $((index & 0xffff)) "LINE Desktop Thai" "$fonts" ||
-      echo "line-desktop: cannot split $file, so Thai will have no bold" >&2
+    rm -f "$fonts/$files"-*.ttf
+    "$split_font" "$file" $((index & 0xffff)) "$name" "$fonts" ||
+      echo "line-desktop: cannot split $file, so its weights may be wrong" >&2
     echo "$split_font $index $file" >"$chosen"
   fi
-  if [[ -e $fonts/line-desktop-thai-Bold.ttf ]]; then thai_font="LINE Desktop Thai"; fi
+  if [[ -e $fonts/$files-Bold.ttf ]]; then font=$name; fi
 }
 
 # What LINE's installer would put in the registry: LINE reads where it is from
-# there, and refuses to start without. Also the scale, and the font for Thai:
-# where LINE's own lacks a letter, Qt tries Arial Unicode MS before any other.
+# there, and refuses to start without. Also the scale, and the fonts for
+# Thai and Chinese: where LINE's own lacks a letter, Qt tries PMingLiU and then
+# Arial Unicode MS before any other.
 # LINE draws its own title bars, but leaves a margin around itself when maximised,
 # which Wine takes for wanting one from the window manager too, on top of its own.
 settings() {
@@ -89,9 +96,12 @@ Windows Registry Editor Version 5.00
 "renderer"="vulkan"
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
+"PMingLiU"=${cjk_font:+\"}${cjk_font:--}${cjk_font:+\"}
 "Arial Unicode MS"=${thai_font:+\"}${thai_font:--}${thai_font:+\"}
 
 [HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts]
+"LINE Desktop CJK Regular (TrueType)"="line-desktop-cjk-Regular.ttf"
+"LINE Desktop CJK Bold (TrueType)"="line-desktop-cjk-Bold.ttf"
 "LINE Desktop Thai Regular (TrueType)"="line-desktop-thai-Regular.ttf"
 "LINE Desktop Thai Bold (TrueType)"="line-desktop-thai-Bold.ttf"
 EOF
@@ -144,8 +154,10 @@ fi
 mkdir -p "$prefix/$line/bin"
 ln -sfn "$client" "$prefix/$line/bin/current"
 ln -sfn current/LineLauncher.exe "$prefix/$line/bin/LineLauncher.exe"
-thai_font=
-choose_thai_font
+choose_font th Thai
+thai_font=$font
+choose_font zh-tw CJK
+cjk_font=$font
 apply_settings
 
 exec {lock}>&-

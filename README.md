@@ -21,8 +21,9 @@ Wine. LINE has no Linux version. This is not made or supported by LINE.
 ```
 
 LINE's "System setting" for light or dark follows the desktop's, also while it
-runs. Thai is in the sans-serif font that fontconfig prefers for it, so one has
-to be installed.
+runs. Thai and Chinese are in the sans-serif fonts that fontconfig prefers for
+them, so those have to be installed. Variable fonts are fine: LINE cannot pick a
+weight from one, so it gets the regular and bold ones as files of their own.
 
 LINE is drawn at the scale that the desktop gives X11 programs when it starts,
 in the X resource `Xft.dpi`. Plasma sets it. Elsewhere, if LINE is too small,

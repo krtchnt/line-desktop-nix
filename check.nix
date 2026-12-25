@@ -9,6 +9,7 @@
   line-desktop,
   makeFontsConf,
   noto-fonts,
+  noto-fonts-cjk-sans,
   python3,
   xprop,
   xrdb,
@@ -31,9 +32,14 @@ runCommand "line-desktop-starts"
   }
   ''
     export HOME=$PWD/home
-    # A variable one, to be split
+    # Variable ones, to be split
     export FONTCONFIG_FILE=${
-      makeFontsConf { fontDirectories = [ (noto-fonts.override { variants = [ "Noto Sans Thai" ]; }) ]; }
+      makeFontsConf {
+        fontDirectories = [
+          (noto-fonts.override { variants = [ "Noto Sans Thai" ]; })
+          noto-fonts-cjk-sans
+        ];
+      }
     }
     mkdir home
     prefix=$HOME/.local/share/line-desktop
@@ -99,7 +105,8 @@ runCommand "line-desktop-starts"
         xvfb-run --auto-servernum --server-args='-screen 0 1280x900x24 -noreset' bash starts.sh "$prefix" "$dpi"
     done
     ls $prefix/drive_c/windows/system32/version.dll
-    ls $prefix/drive_c/windows/Fonts/line-desktop-thai-{Regular,Bold}.ttf
+    ls $prefix/drive_c/windows/Fonts/line-desktop-{thai,cjk}-{Regular,Bold}.ttf
+    grep '"PMingLiU"="LINE Desktop CJK"' $prefix/user.reg
     grep '"Arial Unicode MS"="LINE Desktop Thai"' $prefix/user.reg
     grep '"Decorated"="N"' $prefix/user.reg
     grep '"renderer"="vulkan"' $prefix/user.reg

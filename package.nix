@@ -9,6 +9,7 @@
   gawk,
   glib,
   glibc,
+  harfbuzz,
   icoutils,
   makeDesktopItem,
   pkgsCross,
@@ -102,6 +103,7 @@ let
       fontconfig
       gawk
       glib # gdbus
+      harfbuzz.dev # hb-subset
       util-linux
       wine
       xrdb

@@ -4,11 +4,11 @@ split-font FONT INDEX FAMILY DIRECTORY: writes FAMILY to DIRECTORY, or nothing
 if the font is not variable and so has files of its own for its weights.
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
-from fontTools.varLib import instancer
 
 STYLES = {"Regular": 400, "Bold": 700}
 # Family, unique ID, full, PostScript and typographic family names
@@ -25,7 +25,25 @@ def split(path, index, family, directory):
         if "wght" in axes:
             axis = axes["wght"]
             place["wght"] = min(max(weight, axis.minValue), axis.maxValue)
-        font = instancer.instantiateVariableFont(font, place)
+        output = Path(directory) / f"{family.lower().replace(' ', '-')}-{style}.ttf"
+        # fontTools could do this too, but takes minutes for a Chinese font
+        subprocess.run(
+            [
+                "hb-subset",
+                f"--face-index={index}",
+                "--unicodes=*",
+                "--glyphs=*",
+                "--layout-features=*",
+                "--layout-scripts=*",
+                "--name-IDs=*",
+                "--notdef-outline",
+                "--instance=" + ",".join(f"{tag}={at}" for tag, at in place.items()),
+                f"--output-file={output}",
+                path,
+            ],
+            check=True,
+        )
+        font = TTFont(output, recalcBBoxes=False, recalcTimestamp=False)
 
         names = font["name"]
         names.names = [name for name in names.names if name.nameID not in (17, 25)]
@@ -39,8 +57,7 @@ def split(path, index, family, directory):
         font["OS/2"].usWeightClass = weight
         font["OS/2"].fsSelection = 0x20 if bold else 0x40
         font["head"].macStyle = 1 if bold else 0
-        file = f"{family.lower().replace(' ', '-')}-{style}.ttf"
-        font.save(Path(directory) / file)
+        font.save(output)
 
 
 if __name__ == "__main__":
