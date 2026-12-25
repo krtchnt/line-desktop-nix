@@ -48,7 +48,8 @@ which starts only along with LINE.
 
 To only try it: `nix run github:krtchnt/line-desktop-nix`.
 
-Leave `nixpkgs` as this flake locks it: that is the Wine it was tested with.
+Leave `nixpkgs` and `nixpkgs-wine` as this flake locks them: they are what it
+was tested with.
 
 ## Which LINE
 
@@ -64,6 +65,39 @@ As tried on 2026-12-24:
 LINE's updater would replace 9.14.0 with 26.x within minutes, so it is kept from
 running. The day LINE's servers turn 9.14.0 away as well, this stops working,
 and there is no newer version to move to unless LINE or Wine changes.
+
+## Which Wine
+
+Wine is fixed at 10.0, from the last revision of NixOS 25.05 (`nixpkgs-wine` in
+`flake.nix`), as newer ones have two faults with LINE. Tried on 2026-12-25 with
+LINE 9.14.0, in KWin 6.8.4 with Xwayland, minimising and restoring its maximised
+window 40 times:
+
+| Wine  | Restores that failed | White edge when maximised |
+| ----- | -------------------- | ------------------------- |
+| 10.0  | 0                    | No                        |
+| 11.0  | 10 to 13             | Yes                       |
+| 11.23 | 19                   | Yes                       |
+
+- Failed restores: LINE comes back from the taskbar and is minimised again
+  within 10 ms, as if the click did nothing. This looks like
+  [Wine bug 61030](https://bugs.winehq.org/show_bug.cgi?id=61030), there since
+  10.17. The setting `UseTakeFocus=N` makes it worse (20 of 40).
+- White edge: 4 pixels of Wine's own window frame show at the left and top, and
+  as much of LINE is cut off at the right and bottom, until another window is
+  first clicked. It is related to
+  [Wine bug 24373](https://bugs.winehq.org/show_bug.cgi?id=24373). No setting of
+  Wine's was found to help, and a KWin rule against title bars cuts off the top
+  of LINE instead. Patching Wine would mean compiling all of it.
+
+The price is that NixOS 25.05, and so this Wine, gets no more fixes. To move to
+a newer one, repeat the above with LINE itself: simple test windows show neither
+the first fault nor when the second is gone. `nix flake check` has no window
+manager, so it notices neither.
+
+Wine is also told not to have the desktop decorate LINE's windows
+(`Decorated=N`), or a maximised LINE gets a second title bar. Windows with an
+ordinary frame, such as file pickers, have Wine's own title bar because of that.
 
 ## Letter spacing
 

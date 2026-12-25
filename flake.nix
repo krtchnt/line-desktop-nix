@@ -3,6 +3,10 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # The last of NixOS 25.05, for its Wine 10.0. With newer ones LINE at times
+    # minimises again as soon as it is restored, and has a white edge when
+    # maximised; see "Which Wine" in the README.
+    nixpkgs-wine.url = "github:NixOS/nixpkgs/ac62194c3917d5f474c1a844b6fd6da2db95077d";
     # The dev shell, `nix fmt` and the formatting check;
     # ./treefmt.nix adds to its formatters.
     devshell = {
@@ -15,6 +19,7 @@
     {
       self,
       nixpkgs,
+      nixpkgs-wine,
       devshell,
     }:
     let
@@ -39,7 +44,9 @@
       };
 
       packages = lib.genAttrs systems (system: {
-        default = (pkgsFor system).callPackage ./package.nix { };
+        default = (pkgsFor system).callPackage ./package.nix {
+          winePkgs = nixpkgs-wine.legacyPackages.${system};
+        };
       });
 
       checks = lib.genAttrs systems (

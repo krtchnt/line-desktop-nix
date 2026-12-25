@@ -9,24 +9,23 @@
   gawk,
   glib,
   icoutils,
-  libx11,
   makeDesktopItem,
   pkgsCross,
   util-linux,
-  wineWow64Packages,
   python3Packages,
   runCommand,
-  runCommandCC,
   writers,
   writeShellApplication,
   xrdb,
   xxd,
+  # The Nixpkgs that Wine is from, and what is loaded into it
+  winePkgs,
   # Change LINE's copy of Qt so that letters are spaced evenly
   patchQt ? false,
 }:
 let
   # LINE is 64-bit and its launcher 32-bit; the plain `wine` runs only the latter.
-  wine = wineWow64Packages.stable;
+  wine = winePkgs.wineWow64Packages.stable;
 
   # The newest 9.x found. LINE 26 (26.7 tried) checks the signatures of the
   # Windows libraries it loads and refuses Wine's, which have none. LINE 9.1.2,
@@ -70,10 +69,13 @@ let
     doCheck = false; # ruff formats it, to longer lines than flake8 allows
   } (builtins.readFile ./split-font.py);
 
-  noShadow = runCommandCC "line-desktop-no-shadow" { buildInputs = [ libx11 ]; } ''
-    mkdir -p $out/lib
-    $CC -shared -fPIC -Wall -Wextra -Werror -O2 -o $out/lib/no-shadow.so ${./no-shadow.c} -lX11
-  '';
+  # Of Wine's own Nixpkgs, as a newer glibc than Wine's would keep it from starting
+  noShadow =
+    winePkgs.runCommandCC "line-desktop-no-shadow" { buildInputs = [ winePkgs.xorg.libX11 ]; }
+      ''
+        mkdir -p $out/lib
+        $CC -shared -fPIC -Wall -Wextra -Werror -O2 -o $out/lib/no-shadow.so ${./no-shadow.c} -lX11
+      '';
 
   setTheme = pkgsCross.mingw-msvcrt-x86_64.runCommandCC "line-desktop-set-theme" { } ''
     mkdir -p $out/bin
