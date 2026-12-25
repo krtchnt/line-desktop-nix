@@ -100,6 +100,7 @@ let
       set_theme=${setTheme}/bin/set-theme.exe
       split_font=${splitFont}
       version=${version}
+      wine_path=${wine}
     ''
     + builtins.readFile ./line-desktop.sh;
   };

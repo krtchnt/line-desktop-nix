@@ -89,10 +89,16 @@ runCommand "line-desktop-starts"
     EOF
     # A login window of 604x416 at 100% is 755x520 at 125%
     for dpi in 96 120; do
+      # The second time as if another Wine had made the prefix
+      if [[ -e $prefix ]]; then
+        echo another >$prefix/line-desktop.wine
+        rm $prefix/drive_c/windows/system32/version.dll
+      fi
       echo "start at $dpi DPI"
       dbus-run-session --config-file=${dbus}/share/dbus-1/session.conf -- \
         xvfb-run --auto-servernum --server-args='-screen 0 1280x900x24 -noreset' bash starts.sh "$prefix" "$dpi"
     done
+    ls $prefix/drive_c/windows/system32/version.dll
     ls $prefix/drive_c/windows/Fonts/line-desktop-thai-{Regular,Bold}.ttf
     grep '"Arial Unicode MS"="LINE Desktop Thai"' $prefix/user.reg
     grep '"Decorated"="N"' $prefix/user.reg

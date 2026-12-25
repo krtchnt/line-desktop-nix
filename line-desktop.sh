@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start LINE under Wine, first making its Wine prefix where there is none.
-# package.nix sets client, no_shadow, set_theme, split_font and version
-# ahead of this.
+# package.nix sets client, no_shadow, set_theme, split_font, version and
+# wine_path ahead of this.
 # shellcheck disable=SC2154
 set -euo pipefail
 
@@ -114,10 +114,23 @@ if [[ ! -e $prefix ]]; then
   WINEPREFIX=$prefix.new DISPLAY='' WAYLAND_DISPLAY='' wineboot --init >&2 {lock}>&-
   WINEPREFIX=$prefix.new wineserver --wait
   mkdir -p "$prefix.new/$line/Data"
+  echo "$wine_path" >"$prefix.new/line-desktop.wine"
   mv -T "$prefix.new" "$prefix"
 fi
 
 export WINEPREFIX=$prefix
+
+# Wine keeps copies of its own files in the prefix. It would renew them when it
+# changes, but goes by the date of a file, which is the same for all in the Nix store.
+if [[ ! -e $prefix/line-desktop.wine || $(<"$prefix/line-desktop.wine") != "$wine_path" ]]; then
+  echo "line-desktop: updating $prefix to another Wine" >&2
+  if ! DISPLAY='' WAYLAND_DISPLAY='' wineboot --update >&2 {lock}>&-; then
+    echo "line-desktop: that failed; if LINE is still running, quit it first" >&2
+    exit 1
+  fi
+  wineserver --wait
+  echo "$wine_path" >"$prefix/line-desktop.wine"
+fi
 
 # LINE itself stays in the Nix store; only what it writes is in the prefix. It
 # insists on being able to write to bin, which therefore is a real folder.
