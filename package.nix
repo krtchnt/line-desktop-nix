@@ -8,11 +8,13 @@
   fontconfig,
   gawk,
   glib,
+  glibc,
   icoutils,
   makeDesktopItem,
   pkgsCross,
   util-linux,
   python3Packages,
+  replaceDirectDependencies,
   runCommand,
   writers,
   writeShellApplication,
@@ -25,7 +27,17 @@
 }:
 let
   # LINE is 64-bit and its launcher 32-bit; the plain `wine` runs only the latter.
-  wine = winePkgs.wineWow64Packages.stable;
+  # The system's graphics drivers want the glibc they were built with, or a newer
+  # one. This changes only the path to glibc, in the Wine that is already built.
+  wine = replaceDirectDependencies {
+    drv = winePkgs.wineWow64Packages.unstable;
+    replacements = [
+      {
+        oldDependency = winePkgs.glibc;
+        newDependency = glibc;
+      }
+    ];
+  };
 
   # The newest 9.x found. LINE 26 (26.7 tried) checks the signatures of the
   # Windows libraries it loads and refuses Wine's, which have none. LINE 9.1.2,
@@ -69,7 +81,7 @@ let
     doCheck = false; # ruff formats it, to longer lines than flake8 allows
   } (builtins.readFile ./split-font.py);
 
-  # Of Wine's own Nixpkgs, as a newer glibc than Wine's would keep it from starting
+  # Of Wine's own Nixpkgs, as both use its libX11
   noShadow =
     winePkgs.runCommandCC "line-desktop-no-shadow" { buildInputs = [ winePkgs.xorg.libX11 ]; }
       ''

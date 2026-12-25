@@ -68,17 +68,21 @@ and there is no newer version to move to unless LINE or Wine changes.
 
 ## Which Wine
 
-Wine is fixed at 10.0, from the last revision of NixOS 25.05 (`nixpkgs-wine` in
-`flake.nix`), as newer ones have two faults with LINE. Tried on 2026-12-25 with
-LINE 9.14.0, in KWin 6.8.4 with Xwayland, minimising and restoring its maximised
-window 40 times:
+Wine is fixed at 10.15, from an unstable NixOS of October 2025 (`nixpkgs-wine`
+in `flake.nix`). Older ones do not get past the login, and newer ones have two
+faults with LINE. Tried on 2026-12-25 with LINE 9.14.0, in KWin 6.8.4 with
+Xwayland, minimising and restoring its maximised window 40 times:
 
-| Wine  | Restores that failed | White edge when maximised |
-| ----- | -------------------- | ------------------------- |
-| 10.0  | 0                    | No                        |
-| 11.0  | 10 to 13             | Yes                       |
-| 11.23 | 19                   | Yes                       |
+| Wine  | Login     | Restores that failed | White edge when maximised |
+| ----- | --------- | -------------------- | ------------------------- |
+| 10.0  | LINE ends | 0                    | No                        |
+| 10.15 | Works     | 0                    | No                        |
+| 11.0  | Works     | 10 to 13             | Yes                       |
+| 11.23 | Not tried | 19                   | Yes                       |
 
+- Login: once logged in, LINE asks for
+  `Windows.Media.Transcoding.MediaTranscoder` and ends without it. Wine has it
+  since 10.15.
 - Failed restores: LINE comes back from the taskbar and is minimised again
   within 10 ms, as if the click did nothing. This looks like
   [Wine bug 61030](https://bugs.winehq.org/show_bug.cgi?id=61030), there since
@@ -90,10 +94,15 @@ window 40 times:
   Wine's was found to help, and a KWin rule against title bars cuts off the top
   of LINE instead. Patching Wine would mean compiling all of it.
 
-The price is that NixOS 25.05, and so this Wine, gets no more fixes. To move to
-a newer one, repeat the above with LINE itself: simple test windows show neither
-the first fault nor when the second is gone. `nix flake check` has no window
-manager, so it notices neither.
+LINE's window flashes when restored. The cause is not known.
+
+Wine's glibc is replaced by a current one, without compiling, as the graphics
+drivers of a newer system do not load with an older one.
+
+The price is that this Wine gets no more fixes. To move to a newer one, repeat
+the above with LINE itself, and log in: simple test windows show neither the
+failed restores nor when the edge is gone. `nix flake check` has no window
+manager, graphics driver or login, so it notices none of this.
 
 Wine is also told not to have the desktop decorate LINE's windows
 (`Decorated=N`), or a maximised LINE gets a second title bar. Windows with an

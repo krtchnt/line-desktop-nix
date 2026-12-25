@@ -3,10 +3,10 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # The last of NixOS 25.05, for its Wine 10.0. With newer ones LINE at times
-    # minimises again as soon as it is restored, and has a white edge when
-    # maximised; see "Which Wine" in the README.
-    nixpkgs-wine.url = "github:NixOS/nixpkgs/ac62194c3917d5f474c1a844b6fd6da2db95077d";
+    # For its Wine 10.15. With older ones LINE ends after the login, and with
+    # newer ones it at times minimises again as soon as it is restored, and has a
+    # white edge when maximised; see "Which Wine" in the README.
+    nixpkgs-wine.url = "github:NixOS/nixpkgs/544961dfcce86422ba200ed9a0b00dd4b1486ec5";
     # The dev shell, `nix fmt` and the formatting check;
     # ./treefmt.nix adds to its formatters.
     devshell = {
