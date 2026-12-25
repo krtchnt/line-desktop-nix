@@ -17,6 +17,10 @@ export WINEDEBUG=${WINEDEBUG:--all}
 #   neither of which LINE uses
 export WINEDLLOVERRIDES="LineUpdater.exe,winemenubuilder.exe,mscoree,mshtml="
 
+# Qt would draw the likes of the profile popup with Direct3D, which this Wine shows
+# black, or with black text; see "Which Wine" in the README.
+export QSG_RHI_BACKEND=opengl
+
 portal=(--session --dest org.freedesktop.portal.Desktop
   --object-path /org/freedesktop/portal/desktop)
 
@@ -80,6 +84,9 @@ Windows Registry Editor Version 5.00
 
 [HKEY_CURRENT_USER\\Software\\Wine\\X11 Driver]
 "Decorated"="N"
+
+[HKEY_CURRENT_USER\\Software\\Wine\\Direct3D]
+"renderer"="vulkan"
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
 "Arial Unicode MS"=${thai_font:+\"}${thai_font:--}${thai_font:+\"}

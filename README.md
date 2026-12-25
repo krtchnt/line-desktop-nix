@@ -69,32 +69,60 @@ and there is no newer version to move to unless LINE or Wine changes.
 ## Which Wine
 
 Wine is fixed at 10.15, from an unstable NixOS of October 2025 (`nixpkgs-wine`
-in `flake.nix`). Older ones do not get past the login, and newer ones have two
-faults with LINE. Tried on 2026-12-25 with LINE 9.14.0, in KWin 6.8.4 with
-Xwayland, minimising and restoring its maximised window 40 times:
+in `flake.nix`). Of the versions that Nixpkgs has had, it is the only one tried
+with which LINE gets past the login, minimises and restores. Tried on 2026-12-25
+with LINE 9.14.0, in KWin 6.8.4 with Xwayland, at LINE's login window:
 
-| Wine  | Login     | Restores that failed | White edge when maximised |
-| ----- | --------- | -------------------- | ------------------------- |
-| 10.0  | LINE ends | 0                    | No                        |
-| 10.15 | Works     | 0                    | No                        |
-| 11.0  | Works     | 10 to 13             | Yes                       |
-| 11.23 | Not tried | 19                   | Yes                       |
+| Wine      | Login   | Failed restores, of 40 | White edge | Black once restored |
+| --------- | ------- | ---------------------- | ---------- | ------------------- |
+| 10.0      | Ends    | 0                      | No         | Sometimes           |
+| 10.7      | Ends\*  | 0                      | No         | No                  |
+| 10.12     | Ends\*  | 0                      | No         | Mostly              |
+| 10.14     | Ends\*  | 0                      | No         | Mostly              |
+| **10.15** | Works   | 0                      | Sometimes  | Mostly              |
+| 10.17     | -       | LINE does not start    | -          | -                   |
+| 10.18     | Works\* | LINE does not minimise | No         | -                   |
+| 10.20     | Works\* | 6                      | No         | Mostly              |
+| 11.0      | Works   | 10 to 13               | Yes        | Mostly              |
+| 11.5      | Works\* | 10                     | Yes        | Mostly              |
+| 11.12     | Works\* | 12                     | Yes        | Sometimes           |
+| 11.18     | Works\* | 13                     | Yes        | Not measurable      |
+| 11.23     | Works\* | 19                     | Yes        | Not measurable      |
+
+\* Not tried, but told from whether that Wine has what LINE asks for.
 
 - Login: once logged in, LINE asks for
   `Windows.Media.Transcoding.MediaTranscoder` and ends without it. Wine has it
   since 10.15.
 - Failed restores: LINE comes back from the taskbar and is minimised again
   within 10 ms, as if the click did nothing. This looks like
-  [Wine bug 61030](https://bugs.winehq.org/show_bug.cgi?id=61030), there since
-  10.17. The setting `UseTakeFocus=N` makes it worse (20 of 40).
-- White edge: 4 pixels of Wine's own window frame show at the left and top, and
-  as much of LINE is cut off at the right and bottom, until another window is
-  first clicked. It is related to
+  [Wine bug 61030](https://bugs.winehq.org/show_bug.cgi?id=61030). The setting
+  `UseTakeFocus=N` makes it worse (20 of 40 with 11.0).
+- White edge: when maximised, 4 pixels of Wine's own window frame show at the
+  left and top, and as much of LINE is cut off at the right and bottom, until
+  another window is first clicked. It is related to
   [Wine bug 24373](https://bugs.winehq.org/show_bug.cgi?id=24373). No setting of
   Wine's was found to help, and a KWin rule against title bars cuts off the top
-  of LINE instead. Patching Wine would mean compiling all of it.
+  of LINE instead. With 10.15 the login window showed it at the left in 2 of 12
+  tries, and at times after a restore; the main window has not so far. The other
+  versions with a "No", except 10.0, were maximised only once or twice, so they
+  may do the same.
+- Black once restored: the maximised login window comes back black and stays so.
+  LINE's main window flashes black with 10.15, probably for the same reason, and
+  then draws itself. `QSG_RENDER_LOOP=basic` and `QT_QUICK_BACKEND=software` do
+  not help.
+- With all of these, up to 11.23, LINE's media player ends as it starts, as
+  Wine's `msvcp140_2.dll` lacks `__std_smf_cyl_bessel_i`.
 
-LINE's window flashes when restored. The cause is not known.
+Patching Wine would mean compiling all of it.
+
+Direct3D windows, such as LINE's profile popup, are all black with 10.15, though
+not with 10.0 or 11.0. Two settings work around that:
+
+- `QSG_RHI_BACKEND=opengl` has LINE's Qt use OpenGL itself for its popups.
+- `renderer=vulkan` has Wine draw the remaining Direct3D with Vulkan instead of
+  OpenGL. It alone is not enough: the popup then shows, but with black text
+  where it should be white. Small Qt programs do not show that.
 
 Wine's glibc is replaced by a current one, without compiling, as the graphics
 drivers of a newer system do not load with an older one.
