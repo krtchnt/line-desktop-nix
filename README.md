@@ -15,6 +15,7 @@ Wine. LINE has no Linux version. This is not made or supported by LINE.
   imports = [ inputs.line-desktop-nix.homeModules.default ];
   programs.line-desktop = {
     enable = true;
+    acceptTerms = true; # you have read and agree to LINE's terms, see below
     patchQt = true; # even letter spacing; off unless set, see below
   };
 }
@@ -47,7 +48,22 @@ xdg.autostart = {
 "Run LINE when Windows starts" in LINE does not do that: "Windows" is Wine here,
 which starts only along with LINE.
 
-To only try it: `nix run github:krtchnt/line-desktop-nix`.
+To only try it, once you agree to the terms below:
+
+```sh
+NIXPKGS_ALLOW_UNFREE=1 nix run --impure github:krtchnt/line-desktop-nix#line-desktop
+```
+
+## LINE's terms
+
+LINE's own installer first asks for agreement to the
+[LY Corporation Common Terms of Use](https://terms.line.me/line_terms?lang=en).
+This downloads LINE from the same server without that installer, so
+`acceptTerms` asks instead. LINE is also unfree, which `nixpkgs.config` has to
+allow, with `allowUnfree` or for `line-desktop` alone.
+
+Neither makes this supported by LINE. `patchQt` moreover changes one of LINE's
+files.
 
 Leave `nixpkgs` and `nixpkgs-wine` as this flake locks them: they are what it
 was tested with.

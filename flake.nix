@@ -24,10 +24,17 @@
     let
       inherit (nixpkgs) lib;
       systems = [ "x86_64-linux" ];
-      # LINE is unfree, and the only such thing here
-      pkgsFor =
+      # LINE is unfree. Whether to allow that is up to whom it is for: config is
+      # that of their Nixpkgs, and the versions are always the ones locked here.
+      packageFor =
+        { system, config }:
+        (import nixpkgs { inherit system config; }).callPackage ./package.nix {
+          winePkgs = nixpkgs-wine.legacyPackages.${system};
+        };
+      # Only for the checks
+      tested =
         system:
-        import nixpkgs {
+        packageFor {
           inherit system;
           config.allowUnfreePredicate = package: lib.getName package == "line-desktop";
         };
@@ -38,13 +45,16 @@
     outputs
     // {
       homeModules = rec {
-        line-desktop = import ./home-manager.nix self;
+        line-desktop = import ./home-manager.nix packageFor;
         default = line-desktop;
       };
 
-      packages = lib.genAttrs systems (system: {
-        default = (pkgsFor system).callPackage ./package.nix {
-          winePkgs = nixpkgs-wine.legacyPackages.${system};
+      # Not in packages, all of which `nix flake check` evaluates: it would fail
+      # wherever unfree packages are not allowed.
+      legacyPackages = lib.genAttrs systems (system: {
+        line-desktop = packageFor {
+          inherit system;
+          config = { };
         };
       });
 
@@ -52,11 +62,11 @@
         system:
         outputs.checks.${system}
         // {
-          starts = (pkgsFor system).callPackage ./check.nix {
-            line-desktop = self.packages.${system}.default;
+          starts = nixpkgs.legacyPackages.${system}.callPackage ./check.nix {
+            line-desktop = tested system;
           };
-          starts-patched = (pkgsFor system).callPackage ./check.nix {
-            line-desktop = self.packages.${system}.default.override { patchQt = true; };
+          starts-patched = nixpkgs.legacyPackages.${system}.callPackage ./check.nix {
+            line-desktop = (tested system).override { patchQt = true; };
           };
         }
       );

@@ -1,4 +1,4 @@
-self:
+packageFor:
 {
   config,
   lib,
@@ -15,9 +15,29 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      defaultText = lib.literalExpression "line-desktop-nix.packages.\${pkgs.stdenv.hostPlatform.system}.default";
+      default = packageFor {
+        inherit (pkgs.stdenv.hostPlatform) system;
+        # What is allowed here is allowed there, and nothing else is taken over
+        config = lib.intersectAttrs {
+          allowUnfree = null;
+          allowUnfreePackages = null;
+          allowUnfreePredicate = null;
+          allowlistedLicenses = null;
+          blocklistedLicenses = null;
+        } pkgs.config;
+      };
+      defaultText = lib.literalMD "LINE as this flake locks it, if `nixpkgs.config` allows unfree packages";
       description = "The package providing {command}`line-desktop`, before {option}`programs.line-desktop.patchQt` is applied.";
+    };
+
+    acceptTerms = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether you agree to the [LY Corporation Common Terms of
+        Use](https://terms.line.me/line_terms?lang=en), as LINE's own installer
+        asks. This must be `true` to install LINE.
+      '';
     };
 
     patchQt = lib.mkOption {
@@ -35,6 +55,16 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.acceptTerms;
+        message = ''
+          You must agree to the LY Corporation Common Terms of Use to install LINE.
+          Read https://terms.line.me/line_terms?lang=en and set
+          `programs.line-desktop.acceptTerms` to `true` if you agree.
+        '';
+      }
+    ];
     home.packages = [ package ];
   };
 }
