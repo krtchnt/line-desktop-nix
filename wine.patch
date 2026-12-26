@@ -10,7 +10,9 @@ the X server show it as soon as the window is back.
 
 Maximising: the frame of a maximised window is outside of the monitor, and
 programs that draw their own trim it off. With Decorated=N, Wine counted it as
-visible, so the window manager moved it back in, where it shows as an edge.
+visible, so the window manager moved it back in, where it shows as an edge. The
+frame may also be all on one side, as with LINE, which moves its maximised window
+to the corner of the monitor, so go by the client area where that fits.
 
 Made for Wine 11.0. Only winex11.so and win32u.so change, which is all that
 wine.nix compiles.
@@ -187,7 +189,7 @@ wine.nix compiles.
  extern Window get_dummy_parent(void);
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -2002,6 +2002,19 @@
+@@ -2002,6 +2002,29 @@
      RECT visible_rect, rect = {0};
  
      if (get_present_rect( hwnd, &rect, get_thread_dpi() )) return rect;
@@ -202,7 +204,17 @@ wine.nix compiles.
 +        if (!IsRectEmpty( &visible_rect ) &&
 +            (rects->window.left < info.rcMonitor.left || rects->window.top < info.rcMonitor.top ||
 +             rects->window.right > info.rcMonitor.right || rects->window.bottom > info.rcMonitor.bottom))
++        {
++            /* programs that trim the frame off themselves may have it all on one side */
++            const RECT *client = &rects->client;
++
++            if (client->left >= rects->window.left && client->right <= rects->window.right &&
++                client->top >= rects->window.top && client->bottom <= rects->window.bottom &&
++                client->right - client->left == visible_rect.right - visible_rect.left &&
++                client->bottom - client->top == visible_rect.bottom - visible_rect.top)
++                return *client;
 +            return visible_rect;
++        }
 +    }
      if (IsRectEmpty( &rects->window ) || EqualRect( &rects->window, &rects->client ) || shaped || !decorated_mode) return rects->window;
      if (!user_driver->pGetWindowStyleMasks( hwnd, style, ex_style, &style_mask, &ex_style_mask )) return rects->window;

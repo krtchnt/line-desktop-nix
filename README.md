@@ -122,8 +122,10 @@ Xwayland, at LINE's login window:
   window is first clicked. Windows puts the frame of a maximised window outside
   of the screen, and LINE trims it off. Without the desktop's title bar
   (`Decorated=N`, below) Wine took that frame for visible, and let the window
-  manager move it back in. It is related to
-  [Wine bug 24373](https://bugs.winehq.org/show_bug.cgi?id=24373). The patch
+  manager move it back in. LINE also moves its maximised window to the corner of
+  the screen, with all of that frame at the right and bottom, so the patch goes
+  by where LINE has its content; otherwise the edge shows there. It is related
+  to [Wine bug 24373](https://bugs.winehq.org/show_bug.cgi?id=24373). The patch
   fixes it for LINE's main window. The login window, which the table is about,
   has a fixed size and cannot be maximised by hand; when forced to, it still has
   the edge. So that column says little about the main window: with 10.15 that
