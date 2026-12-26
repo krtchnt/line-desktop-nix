@@ -31,7 +31,7 @@ let
   # The system's graphics drivers want the glibc they were built with, or a newer
   # one. This changes only the path to glibc, in the Wine that is already built.
   wine = replaceDirectDependencies {
-    drv = winePkgs.wineWow64Packages.unstable;
+    drv = winePkgs.callPackage ./wine.nix { };
     replacements = [
       {
         oldDependency = winePkgs.glibc;

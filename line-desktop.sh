@@ -17,10 +17,6 @@ export WINEDEBUG=${WINEDEBUG:--all}
 #   neither of which LINE uses
 export WINEDLLOVERRIDES="LineUpdater.exe,winemenubuilder.exe,mscoree,mshtml="
 
-# Qt would draw the likes of the profile popup with Direct3D, which this Wine shows
-# black, or with black text; see "Which Wine" in the README.
-export QSG_RHI_BACKEND=opengl
-
 portal=(--session --dest org.freedesktop.portal.Desktop
   --object-path /org/freedesktop/portal/desktop)
 
@@ -76,6 +72,7 @@ choose_font() {
 # Arial Unicode MS before any other.
 # LINE draws its own title bars, but leaves a margin around itself when maximised,
 # which Wine takes for wanting one from the window manager too, on top of its own.
+# The renderer was set for Wine 10.15, and is removed from prefixes that have it.
 settings() {
   local bin="C:\\\\users\\\\$user\\\\AppData\\\\Local\\\\LINE\\\\bin"
   cat <<EOF
@@ -93,7 +90,7 @@ Windows Registry Editor Version 5.00
 "Decorated"="N"
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Direct3D]
-"renderer"="vulkan"
+"renderer"=-
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]
 "PMingLiU"=${cjk_font:+\"}${cjk_font:--}${cjk_font:+\"}

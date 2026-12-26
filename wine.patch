@@ -1,0 +1,209 @@
+Let maximised and restored windows be as the window manager has them.
+
+Minimising and restoring: when the window manager does either, WS_MINIMIZE only
+changes once the Win32 side catches up. When the program moves its window in the
+meantime, as LINE does, Wine took that for a request to undo it.
+
+Black once restored: Wine dropped the last picture of a window that is minimised,
+so it came back black until the program had drawn itself again. Keep it, and have
+the X server show it as soon as the window is back.
+
+Maximising: the frame of a maximised window is outside of the monitor, and
+programs that draw their own trim it off. With Decorated=N, Wine counted it as
+visible, so the window manager moved it back in, where it shows as an edge.
+
+Made for Wine 11.0. Only winex11.so and win32u.so change, which is all that
+wine.nix compiles.
+
+--- a/dlls/winex11.drv/bitblt.c
++++ b/dlls/winex11.drv/bitblt.c
+@@ -1961,6 +1961,52 @@
+     return FALSE;
+ }
+ 
++/* have the X server show what was last drawn as soon as a minimized window is mapped again */
++static void set_window_background( struct x11drv_win_data *data, struct window_surface *window_surface )
++{
++    struct x11drv_window_surface *surface = get_x11_surface( window_surface );
++    XImage *ximage = surface->image->ximage;
++    RECT rect = {0, 0, ximage->width, ximage->height};
++    Pixmap pixmap = XCreatePixmap( gdi_display, data->whole_window, rect.right, rect.bottom, data->vis.depth );
++
++    window_surface_lock( window_surface );
++    if (!put_shm_image( ximage, &surface->image->shminfo, pixmap, surface->gc, &rect, &rect ))
++        XPutImage( gdi_display, pixmap, surface->gc, ximage, 0, 0, 0, 0, rect.right, rect.bottom );
++    window_surface_unlock( window_surface );
++
++    XSetWindowBackgroundPixmap( gdi_display, data->whole_window, pixmap );
++    XFreePixmap( gdi_display, pixmap );
++    XFlush( gdi_display );
++}
++
++/* start with what was last drawn, until the restored window has drawn itself again */
++static void copy_surface_bits( struct window_surface *dst, struct window_surface *src )
++{
++    struct x11drv_window_surface *dst_surface = get_x11_surface( dst ), *src_surface = get_x11_surface( src );
++    XImage *dst_image = dst_surface->image->ximage, *src_image = src_surface->image->ximage;
++
++    if (!EqualRect( &dst->rect, &src->rect ) || dst_surface->byteswap || src_surface->byteswap ||
++        dst_image->bytes_per_line != src_image->bytes_per_line) return;
++
++    window_surface_lock( src );
++    window_surface_lock( dst );
++    memcpy( dst_image->data, src_image->data, dst_image->bytes_per_line * dst_image->height );
++    dst->bounds = dst->rect;
++    window_surface_unlock( dst );
++    window_surface_unlock( src );
++}
++
++/* keep the surface of a window that is on screen, for when it is minimized and restored */
++void keep_window_surface( struct x11drv_win_data *data, struct window_surface *surface )
++{
++    if (surface && (surface->funcs != &x11drv_surface_funcs || surface->alpha_mask)) surface = NULL;
++    if (surface == data->surface) return;
++    if (surface) window_surface_add_ref( surface );
++    if (data->surface) window_surface_release( data->surface );
++    data->surface = surface;
++    if (surface) XSetWindowBackground( gdi_display, data->whole_window, 0 );
++}
++
+ /***********************************************************************
+  *      CreateWindowSurface   (X11DRV.@)
+  */
+@@ -1995,6 +2041,12 @@
+     *surface = create_surface( data->hwnd, data->whole_window, &data->vis, surface_rect,
+                                layered ? data->use_alpha : FALSE );
+ 
++    if (*surface && !layered && data->surface && get_x11_surface( data->surface )->window == data->whole_window)
++    {
++        if (data->pending_state.wm_state == IconicState) set_window_background( data, data->surface );
++        copy_surface_bits( *surface, data->surface );
++    }
++
+ done:
+     release_win_data( data );
+     return TRUE;
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -502,12 +502,29 @@
+ }
+ 
+ 
++/* whether an undecorated maximized window only has its frame cut off, without room for a title bar */
++static BOOL is_frame_offscreen( const struct window_rects *rects )
++{
++    const RECT *window = &rects->window, *visible = &rects->visible;
++    return visible->top - window->top <= max( visible->left - window->left, window->right - visible->right );
++}
++
++/* the window rect for the current config, the WM may have restored a window that is maximized in Win32 */
++static RECT window_rect_from_config( const struct x11drv_win_data *data )
++{
++    if (!(data->current_state.net_wm_state & (1 << NET_WM_STATE_MAXIMIZED)) &&
++        (NtUserGetWindowLongW( data->hwnd, GWL_STYLE ) & WS_MAXIMIZE) && is_frame_offscreen( &data->rects ))
++        return data->current_state.rect;
++    return window_rect_from_visible( &data->rects, data->current_state.rect );
++}
++
+ /***********************************************************************
+  *              get_mwm_decorations
+  */
+ static unsigned long get_mwm_decorations( struct x11drv_win_data *data, DWORD style, DWORD ex_style )
+ {
+     if (EqualRect( &data->rects.window, &data->rects.visible )) return 0;
++    if (is_frame_offscreen( &data->rects )) return 0;
+     return get_mwm_decorations_for_style( style, ex_style );
+ }
+ 
+@@ -1761,7 +1778,7 @@
+     }
+ 
+     flags = SWP_NOACTIVATE | SWP_NOZORDER;
+-    rect = new_rect = window_rect_from_visible( &data->rects, data->current_state.rect );
++    rect = new_rect = window_rect_from_config( data );
+     if (new_rect.left == old_rect.left && new_rect.top == old_rect.top) flags |= SWP_NOMOVE;
+     else OffsetRect( &rect, old_rect.left - new_rect.left, old_rect.top - new_rect.top );
+     if (rect.right == old_rect.right && rect.bottom == old_rect.bottom) flags |= SWP_NOSIZE;
+@@ -1805,7 +1822,7 @@
+     {
+         *state_cmd = window_update_client_state( data );
+         *swp_flags = window_update_client_config( data );
+-        *rect = window_rect_from_visible( &data->rects, data->current_state.rect );
++        *rect = window_rect_from_config( data );
+         release_win_data( data );
+     }
+ 
+@@ -2477,6 +2494,8 @@
+ {
+     TRACE( "win %p xwin %lx/%lx\n", data->hwnd, data->whole_window, data->client_window );
+ 
++    if (data->surface) keep_window_surface( data, NULL );
++
+     if (!data->whole_window)
+     {
+         if (data->embedded) return;
+@@ -3255,6 +3274,7 @@
+     UINT ex_style = NtUserGetWindowLongW( hwnd, GWL_EXSTYLE ), new_style = NtUserGetWindowLongW( hwnd, GWL_STYLE );
+     struct window_rects old_rects;
+     BOOL is_managed, was_fullscreen, activate = !(swp_flags & SWP_NOACTIVATE), fullscreen = !!(swp_flags & WINE_SWP_FULLSCREEN);
++    UINT wm_state;
+ 
+     if ((is_managed = is_window_managed( hwnd, swp_flags, fullscreen ))) make_owner_managed( hwnd );
+ 
+@@ -3314,7 +3334,15 @@
+ #endif
+     }
+ 
+-    window_set_wm_state( data, get_desired_wm_state( new_style, new_rects ), activate );
++    wm_state = get_desired_wm_state( new_style, new_rects );
++    /* When the WM minimizes or restores a window, WS_MINIMIZE only changes once the Win32 side catches
++     * up. Moving the window meanwhile isn't a request to undo that, which comes with SWP_STATECHANGED. */
++    if (((wm_state == IconicState && data->pending_state.wm_state == NormalState) ||
++         (wm_state == NormalState && data->pending_state.wm_state == IconicState)) &&
++        !(swp_flags & (SWP_STATECHANGED | SWP_SHOWWINDOW)))
++        wm_state = data->pending_state.wm_state;
++    window_set_wm_state( data, wm_state, activate );
++    if (data->pending_state.wm_state != IconicState) keep_window_surface( data, surface );
+     if (!data->wm_state_serial && data->pending_state.wm_state != WithdrawnState)
+     {
+         if (swp_flags & (SWP_FRAMECHANGED | SWP_STATECHANGED)) set_wm_hints( data );
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -683,6 +683,7 @@
+     unsigned long *icon_bits;
+     unsigned int   icon_size;
+     Time           user_time;
++    struct window_surface *surface; /* last surface shown, kept while minimized */
+ 
+     struct window_state desired_state; /* window state tracking the desired / win32 state */
+     struct window_state pending_state; /* window state tracking the pending / requested state */
+@@ -698,6 +699,7 @@
+ 
+ extern struct x11drv_win_data *get_win_data( HWND hwnd );
+ extern void release_win_data( struct x11drv_win_data *data );
++extern void keep_window_surface( struct x11drv_win_data *data, struct window_surface *surface );
+ extern void set_window_parent( struct x11drv_win_data *data, Window parent );
+ extern Window X11DRV_get_whole_window( HWND hwnd );
+ extern Window get_dummy_parent(void);
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -2002,6 +2002,19 @@
+     RECT visible_rect, rect = {0};
+ 
+     if (get_present_rect( hwnd, &rect, get_thread_dpi() )) return rect;
++    if (!decorated_mode && !shaped && (style & (WS_MAXIMIZE | WS_MINIMIZE | WS_THICKFRAME)) == (WS_MAXIMIZE | WS_THICKFRAME))
++    {
++        /* the frame of a maximized window is outside of the monitor, don't let the WM move it back in */
++        MONITORINFO info = monitor_info_from_rect( rects->window, get_thread_dpi() );
++        int cx = get_system_metrics( SM_CXSIZEFRAME ), cy = get_system_metrics( SM_CYSIZEFRAME );
++
++        visible_rect = rects->window;
++        InflateRect( &visible_rect, -cx, -cy );
++        if (!IsRectEmpty( &visible_rect ) &&
++            (rects->window.left < info.rcMonitor.left || rects->window.top < info.rcMonitor.top ||
++             rects->window.right > info.rcMonitor.right || rects->window.bottom > info.rcMonitor.bottom))
++            return visible_rect;
++    }
+     if (IsRectEmpty( &rects->window ) || EqualRect( &rects->window, &rects->client ) || shaped || !decorated_mode) return rects->window;
+     if (!user_driver->pGetWindowStyleMasks( hwnd, style, ex_style, &style_mask, &ex_style_mask )) return rects->window;
+     if (!NtUserAdjustWindowRect( &rect, style & style_mask, FALSE, ex_style & ex_style_mask, dpi )) return rects->window;

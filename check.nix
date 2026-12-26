@@ -109,6 +109,6 @@ runCommand "line-desktop-starts"
     grep '"PMingLiU"="LINE Desktop CJK"' $prefix/user.reg
     grep '"Arial Unicode MS"="LINE Desktop Thai"' $prefix/user.reg
     grep '"Decorated"="N"' $prefix/user.reg
-    grep '"renderer"="vulkan"' $prefix/user.reg
+    ! grep '"renderer"=' $prefix/user.reg
     touch $out
   ''
